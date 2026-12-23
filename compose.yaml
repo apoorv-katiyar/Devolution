@@ -1,0 +1,26 @@
+services:
+  backstage:
+    build:
+      context: ./docker
+      dockerfile: dev.Dockerfile
+    init: true
+    ports:
+      # Published on this computer only: guest sign-in needs no password.
+      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:7007:7007'
+    environment:
+      APP_CONFIG_app_listen_host: 0.0.0.0
+      APP_CONFIG_backend_listen_host: 0.0.0.0
+      BROWSER: none
+      YARN_INSTALL_STATE_PATH: /app/node_modules/.yarn-state.gz
+    volumes:
+      - .:/app
+      # Linux builds of the packages, kept apart from the Windows ones.
+      - node_modules:/app/node_modules
+      - app_node_modules:/app/packages/app/node_modules
+      - backend_node_modules:/app/packages/backend/node_modules
+
+volumes:
+  node_modules:
+  app_node_modules:
+  backend_node_modules:
