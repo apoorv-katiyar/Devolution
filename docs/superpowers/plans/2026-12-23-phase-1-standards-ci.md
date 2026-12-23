@@ -14,7 +14,7 @@
 
 - Conventional Commits. No direct commits to `main` after the initial one.
 - One lock file, `yarn.lock`. No `package-lock.json`.
-- Actions pinned by commit SHA, tools by exact version.
+- Actions pinned by exact release tag, tools by exact version.
 - Workflow token is read-only.
 - No secrets in Git.
 
