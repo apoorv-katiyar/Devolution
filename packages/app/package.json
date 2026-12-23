@@ -30,8 +30,6 @@
     "@backstage/plugin-catalog-import": "^0.13.21",
     "@backstage/plugin-home": "^0.9.13",
     "@backstage/plugin-home-react": "^0.1.45",
-    "@backstage/plugin-kubernetes": "^0.12.26",
-    "@backstage/plugin-notifications": "^0.6.3",
     "@backstage/plugin-org": "^0.8.2",
     "@backstage/plugin-scaffolder": "^1.41.1",
     "@backstage/plugin-search": "^1.8.1",

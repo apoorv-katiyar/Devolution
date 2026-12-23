@@ -31,3 +31,22 @@ test('App should render the welcome page', async ({ page }) => {
     page.getByRole('link', { name: 'APIs', exact: true }),
   ).toBeVisible();
 });
+
+test('Catalog lists the example component', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Enter' }).click();
+
+  await expect(
+    page.getByRole('link', { name: 'example-website' }),
+  ).toBeVisible();
+
+  const nav = page.getByRole('navigation', { name: 'sidebar nav' });
+  await expect(nav.getByRole('link', { name: 'Notifications' })).toHaveCount(0);
+});
+
+test('Unused backend plugins are not installed', async ({ request }) => {
+  for (const plugin of ['kubernetes', 'mcp-actions', 'notifications']) {
+    const response = await request.get(`http://localhost:7007/api/${plugin}/`);
+    expect(response.status(), plugin).toBe(404);
+  }
+});
