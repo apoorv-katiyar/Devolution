@@ -1,0 +1,10 @@
+# Git hooks, installed by "yarn install". CI runs the same checks and more.
+pre-commit:
+  jobs:
+    - name: lint and format staged files
+      run: yarn lint-staged
+
+commit-msg:
+  jobs:
+    - name: conventional commit message
+      run: yarn commitlint --edit {1}
