@@ -11,7 +11,9 @@ yarn start
 
 ## Running on this computer
 
-Needs Node.js 26 (or 24) and Corepack (`npm install -g corepack`, then `corepack enable`).
+Needs Node.js 26.15.1 and Corepack (`npm install -g corepack`, then
+`corepack enable`). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on
+the code and [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
 Use **one** of these at a time, since both use ports 3000 and 7007. Open
 http://localhost:3000 and choose **Enter** to sign in as a guest.

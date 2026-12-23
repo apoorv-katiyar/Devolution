@@ -1,6 +1,6 @@
 # Developer portal roadmap (Backstage)
 
-Status: **proposed**. Nothing below has been implemented.
+Status: **approved** on 23 December 2026. Phase 1 is in progress.
 
 ## Goal
 
