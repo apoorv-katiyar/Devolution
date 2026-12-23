@@ -12,33 +12,33 @@ and approved before the next one starts.
 
 Backstage runs on Windows and in Docker with guest sign-in and demo data.
 
-| Check | Result |
-|---|---|
-| Type check, lint | Pass |
-| Unit tests | Pass, but there is only 1 test |
-| End-to-end tests | Present, not run |
-| Formatting | Fails on `.yarnrc.yml` (changed during setup) |
-| Dependency audit | 2 critical and 39 high advisories, in 4 packages |
-| CI, branch protection, secret scanning | None |
+| Check                                  | Result                                           |
+| -------------------------------------- | ------------------------------------------------ |
+| Type check, lint                       | Pass                                             |
+| Unit tests                             | Pass, but there is only 1 test                   |
+| End-to-end tests                       | Present, not run                                 |
+| Formatting                             | Fails on `.yarnrc.yml` (changed during setup)    |
+| Dependency audit                       | 2 critical and 39 high advisories, in 4 packages |
+| CI, branch protection, secret scanning | None                                             |
 
 ### Known security gaps
 
-| Gap | Why it matters | Fixed in |
-|---|---|---|
-| `tar`, `websocket-driver` (critical and high), `react-router`, `domutils` (high) | Known vulnerabilities, mostly denial of service and build tooling | Phase 2 |
-| Permission policy is "allow all" | Every signed-in user can do everything | Phase 3 |
-| Production config offers only guest sign-in | Backstage disables guest outside development, so production has no working sign-in | Phase 3 |
-| Every package may run install scripts (`enableScripts: true`) | A compromised package can run code at install time | Phase 2 |
-| Unused plugins are enabled (Kubernetes, MCP actions, notifications) | More to attack and maintain | Phase 1 |
-| Production image uses Node 24; development uses Node 26 | Compiled add-ons can break, and testing does not match production | Phase 4 |
+| Gap                                                                              | Why it matters                                                                     | Fixed in |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------- |
+| `tar`, `websocket-driver` (critical and high), `react-router`, `domutils` (high) | Known vulnerabilities, mostly denial of service and build tooling                  | Phase 2  |
+| Permission policy is "allow all"                                                 | Every signed-in user can do everything                                             | Phase 3  |
+| Production config offers only guest sign-in                                      | Backstage disables guest outside development, so production has no working sign-in | Phase 3  |
+| Every package may run install scripts (`enableScripts: true`)                    | A compromised package can run code at install time                                 | Phase 2  |
+| Unused plugins are enabled (Kubernetes, MCP actions, notifications)              | More to attack and maintain                                                        | Phase 1  |
+| Production image uses Node 24; development uses Node 26                          | Compiled add-ons can break, and testing does not match production                  | Phase 4  |
 
 ## Approach
 
-| Option | Trade-off |
-|---|---|
+| Option                                             | Trade-off                                                                              |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | **A. Foundation and security first (recommended)** | Portal features arrive later, but everything added afterwards is checked automatically |
-| B. Portal features first | Something to show sooner; security and standards become rework |
-| C. Deploy first | Early real environment, but it would expose the gaps above |
+| B. Portal features first                           | Something to show sooner; security and standards become rework                         |
+| C. Deploy first                                    | Early real environment, but it would expose the gaps above                             |
 
 ## Definition of done (every phase)
 
@@ -125,12 +125,12 @@ catalog with docs and passing CI.
 
 ## Open decisions
 
-| Decision | Proposed default | Needed by |
-|---|---|---|
-| Code hosting and CI | GitHub and GitHub Actions. The service is not open source; Forgejo or GitLab CE are the self-hosted alternatives | Phase 1 |
-| Who will use the portal | You now, a small team later | Phase 3 |
-| Identity provider | GitHub OAuth | Phase 3 |
-| Deployment target | Local k3d, cloud decided later | Phase 5 |
+| Decision                | Proposed default                                                                                                 | Needed by |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- | --------- |
+| Code hosting and CI     | GitHub and GitHub Actions. The service is not open source; Forgejo or GitLab CE are the self-hosted alternatives | Phase 1   |
+| Who will use the portal | You now, a small team later                                                                                      | Phase 3   |
+| Identity provider       | GitHub OAuth                                                                                                     | Phase 3   |
+| Deployment target       | Local k3d, cloud decided later                                                                                   | Phase 5   |
 
 Docker Desktop is also not open source and has paid terms for larger
 organisations. Podman is the alternative if that matters.

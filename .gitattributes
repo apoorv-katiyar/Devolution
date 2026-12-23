@@ -1,2 +1,4 @@
-# Shell scripts run inside Linux containers and need LF line endings.
+# LF everywhere: the same bytes on Windows, in Docker and in CI.
+# Shell scripts must be LF to run inside Linux containers.
+* text=auto eol=lf
 *.sh text eol=lf
