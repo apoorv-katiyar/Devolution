@@ -1,0 +1,8 @@
+# Copy to app-config.local.yaml (ignored by Git) and fill in the values from your
+# GitHub OAuth App. See README.md, "Sign in with GitHub".
+auth:
+  providers:
+    github:
+      development:
+        clientId: replace-with-client-id
+        clientSecret: replace-with-client-secret

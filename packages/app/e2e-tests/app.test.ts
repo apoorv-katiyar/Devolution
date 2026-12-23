@@ -50,3 +50,41 @@ test('Unused backend plugins are not installed', async ({ request }) => {
     expect(response.status(), plugin).toBe(404);
   }
 });
+
+test('Sign-in page offers GitHub and guest', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByText('Sign in using GitHub')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter' })).toBeVisible();
+});
+
+test('GitHub sign-in redirects to GitHub', async ({ request }) => {
+  const response = await request.get(
+    'http://localhost:7007/api/auth/github/start?env=development&scope=read:user',
+    { maxRedirects: 0 },
+  );
+
+  expect(response.status()).toBe(302);
+  const target = new URL(response.headers().location);
+  expect(target.origin + target.pathname).toBe(
+    'https://github.com/login/oauth/authorize',
+  );
+  expect(target.searchParams.get('redirect_uri')).toBe(
+    'http://localhost:7007/api/auth/github/handler/frame',
+  );
+});
+
+test('Repository owner can be matched to a catalog user', async ({
+  request,
+}) => {
+  const session = await request.post(
+    'http://localhost:7007/api/auth/guest/refresh',
+  );
+  const { backstageIdentity } = await session.json();
+
+  const user = await request.get(
+    'http://localhost:7007/api/catalog/entities/by-name/user/default/apoorv-katiyar',
+    { headers: { Authorization: `Bearer ${backstageIdentity.token}` } },
+  );
+  expect(user.status()).toBe(200);
+});

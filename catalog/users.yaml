@@ -1,0 +1,7 @@
+# People who can sign in with GitHub. The name must equal the GitHub username.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: apoorv-katiyar
+spec:
+  memberOf: [guests]

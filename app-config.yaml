@@ -155,7 +155,17 @@ techdocs:
 
 auth:
   # see https://backstage.io/docs/auth/ to learn about auth providers
+  environment: development
   providers:
+    # Credentials come from app-config.local.yaml or these environment variables.
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            # Only GitHub users that exist in the catalog can sign in.
+            - resolver: usernameMatchingUserEntityName
     # See https://backstage.io/docs/auth/guest/provider
     guest: {}
 
@@ -178,6 +188,12 @@ catalog:
       target: ../../examples/template/template.yaml
       rules:
         - allow: [Template]
+
+    # People who can sign in
+    - type: file
+      target: ../../catalog/users.yaml
+      rules:
+        - allow: [User]
 
     # Local example organizational data
     - type: file

@@ -37,6 +37,13 @@ export default defineConfig({
     },
     {
       command: 'yarn start backend',
+      // Placeholders so the tests run without a real GitHub OAuth App.
+      env: {
+        AUTH_GITHUB_CLIENT_ID:
+          process.env.AUTH_GITHUB_CLIENT_ID ?? 'e2e-placeholder-id',
+        AUTH_GITHUB_CLIENT_SECRET:
+          process.env.AUTH_GITHUB_CLIENT_SECRET ?? 'e2e-placeholder-secret',
+      },
       port: 7007,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
