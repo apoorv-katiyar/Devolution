@@ -14,53 +14,46 @@
  * limitations under the License.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 
-test('App should render the welcome page', async ({ page }) => {
-  await page.goto('/');
+const app = 'http://localhost:3100';
+const backend = 'http://localhost:7107';
 
-  const enterButton = page.getByRole('button', { name: 'Enter' });
-  await expect(enterButton).toBeVisible();
-  await enterButton.click();
+// A real GitHub sign-in cannot be automated, so the tests answer the app's
+// request for a GitHub session with a guest session. The guest provider is
+// enabled for test runs only, see playwright.config.ts.
+async function signIn(page: Page) {
+  const guest = await page.request.post(`${backend}/api/auth/guest/refresh`);
+  const session = await guest.json();
 
-  const nav = page.getByRole('navigation', { name: 'sidebar nav' });
-  await expect(
-    nav.getByRole('link', { name: 'Catalog', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'APIs', exact: true }),
-  ).toBeVisible();
-});
+  await page.route(`${backend}/api/auth/github/refresh*`, route =>
+    route.fulfill({
+      headers: {
+        'Access-Control-Allow-Origin': app,
+        'Access-Control-Allow-Credentials': 'true',
+      },
+      json: {
+        ...session,
+        providerInfo: {
+          accessToken: 'e2e',
+          scope: 'read:user',
+          expiresInSeconds: 3600,
+        },
+      },
+    }),
+  );
+}
 
-test('Catalog lists the example component', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Enter' }).click();
-
-  await expect(
-    page.getByRole('link', { name: 'example-website' }),
-  ).toBeVisible();
-
-  const nav = page.getByRole('navigation', { name: 'sidebar nav' });
-  await expect(nav.getByRole('link', { name: 'Notifications' })).toHaveCount(0);
-});
-
-test('Unused backend plugins are not installed', async ({ request }) => {
-  for (const plugin of ['kubernetes', 'mcp-actions', 'notifications']) {
-    const response = await request.get(`http://localhost:7007/api/${plugin}/`);
-    expect(response.status(), plugin).toBe(404);
-  }
-});
-
-test('Sign-in page offers GitHub and guest', async ({ page }) => {
+test('Sign-in page offers only GitHub', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByText('Sign in using GitHub')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Enter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter' })).toHaveCount(0);
 });
 
 test('GitHub sign-in redirects to GitHub', async ({ request }) => {
   const response = await request.get(
-    'http://localhost:7007/api/auth/github/start?env=development&scope=read:user',
+    `${backend}/api/auth/github/start?env=development&scope=read:user`,
     { maxRedirects: 0 },
   );
 
@@ -70,21 +63,104 @@ test('GitHub sign-in redirects to GitHub', async ({ request }) => {
     'https://github.com/login/oauth/authorize',
   );
   expect(target.searchParams.get('redirect_uri')).toBe(
-    'http://localhost:7007/api/auth/github/handler/frame',
+    `${backend}/api/auth/github/handler/frame`,
   );
 });
 
-test('Repository owner can be matched to a catalog user', async ({
-  request,
-}) => {
-  const session = await request.post(
-    'http://localhost:7007/api/auth/guest/refresh',
-  );
+// Sign-in accepts any GitHub account whose username equals a user in the catalog.
+// "guest" is a real GitHub account, so a demo user with that name would let it in.
+test('Only the listed people can sign in', async ({ request }) => {
+  const session = await request.post(`${backend}/api/auth/guest/refresh`);
   const { backstageIdentity } = await session.json();
 
-  const user = await request.get(
-    'http://localhost:7007/api/catalog/entities/by-name/user/default/apoorv-katiyar',
+  const users = await request.get(
+    `${backend}/api/catalog/entities?filter=kind=user`,
     { headers: { Authorization: `Bearer ${backstageIdentity.token}` } },
   );
-  expect(user.status()).toBe(200);
+  const names = (await users.json()).map(
+    (user: { metadata: { name: string } }) => user.metadata.name,
+  );
+  expect(names).toEqual(['apoorv-katiyar']);
+});
+
+test('Unused backend plugins are not installed', async ({ request }) => {
+  for (const plugin of [
+    'kubernetes',
+    'mcp-actions',
+    'notifications',
+    'proxy',
+  ]) {
+    const response = await request.get(`${backend}/api/${plugin}/`);
+    expect(response.status(), plugin).toBe(404);
+  }
+});
+
+test('Sidebar links only to useful pages', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/');
+
+  const nav = page.getByRole('navigation', { name: 'sidebar nav' });
+  for (const name of ['Home', 'Catalog', 'Create', 'APIs', 'Docs']) {
+    await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  for (const name of ['Notifications', 'Catalog Graph', 'Visualizer']) {
+    await expect(nav.getByRole('link', { name })).toHaveCount(0);
+  }
+});
+
+test('Catalog lists the portal itself', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/catalog');
+
+  await expect(
+    page.getByRole('link', { name: 'Devolution', exact: true }).last(),
+  ).toBeVisible();
+});
+
+test('Template asks for an owner', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/create/templates/default/nodejs-service');
+
+  await expect(page.getByLabel('Name')).toBeVisible();
+  await expect(page.getByLabel('Owner')).toBeVisible();
+});
+
+test('Home page works without outside services', async ({ page }) => {
+  const errors: string[] = [];
+  const outside: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    const { protocol, hostname, href } = new URL(request.url());
+    if (protocol.startsWith('http') && hostname !== 'localhost') {
+      outside.push(href);
+    }
+  });
+  await signIn(page);
+  const visitSaved = page.waitForResponse(
+    response =>
+      response.request().method() === 'PUT' &&
+      response.url().includes('/api/user-settings/'),
+  );
+  await page.goto('/catalog/default/component/devolution');
+  await visitSaved;
+
+  // Look for any visit, because the tests share a user and overwrite each other's.
+  await page.goto('/');
+  await expect(page.getByText(/^\d+ times?$/).first()).toBeVisible();
+  await page.getByRole('link', { name: 'software catalog' }).click();
+  await expect(page.getByText('Devolution Catalog')).toBeVisible();
+
+  expect(errors).toEqual([]);
+  expect(outside).toEqual([]);
+});
+
+test('TechDocs tab is hidden when there is no documentation', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto('/catalog/default/component/devolution');
+
+  const tabs = page.getByRole('navigation', { name: 'Content navigation' });
+  await expect(tabs.getByRole('link', { name: 'Overview' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'TechDocs' })).toHaveCount(0);
 });

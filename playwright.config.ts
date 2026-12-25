@@ -17,6 +17,23 @@
 import { defineConfig } from '@playwright/test';
 import { generateProjects } from '@backstage/e2e-test-utils/playwright';
 
+// The tests use their own ports, so they can run while the app is running.
+const app = 'http://localhost:3100';
+const backend = 'http://localhost:7107';
+
+const env = {
+  APP_CONFIG_app_baseUrl: app,
+  APP_CONFIG_backend_baseUrl: backend,
+  APP_CONFIG_backend_listen_port: new URL(backend).port,
+  APP_CONFIG_backend_cors_origin: app,
+  // Placeholders, so the tests run without a real GitHub OAuth App.
+  APP_CONFIG_auth_providers_github_development_clientId: 'e2e-placeholder-id',
+  APP_CONFIG_auth_providers_github_development_clientSecret:
+    'e2e-placeholder-secret',
+  // A guest provider, so the tests can sign in. It is off everywhere else.
+  APP_CONFIG_auth_providers_guest_userEntityRef: 'user:default/apoorv-katiyar',
+};
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -27,25 +44,14 @@ export default defineConfig({
     timeout: 30_000,
   },
 
-  // Start the development servers, or reuse the ones already running locally.
+  fullyParallel: true,
+
   webServer: [
-    {
-      command: 'yarn start app',
-      url: 'http://localhost:3000',
-      reuseExistingServer: !process.env.CI,
-      timeout: 180_000,
-    },
+    { command: 'yarn start app', url: app, env, timeout: 180_000 },
     {
       command: 'yarn start backend',
-      // Placeholders so the tests run without a real GitHub OAuth App.
-      env: {
-        AUTH_GITHUB_CLIENT_ID:
-          process.env.AUTH_GITHUB_CLIENT_ID ?? 'e2e-placeholder-id',
-        AUTH_GITHUB_CLIENT_SECRET:
-          process.env.AUTH_GITHUB_CLIENT_SECRET ?? 'e2e-placeholder-secret',
-      },
-      port: 7007,
-      reuseExistingServer: !process.env.CI,
+      url: `${backend}/.backstage/health/v1/readiness`,
+      env,
       timeout: 180_000,
     },
   ],
@@ -58,7 +64,7 @@ export default defineConfig({
 
   use: {
     actionTimeout: 0,
-    baseURL: process.env.PLAYWRIGHT_URL ?? 'http://localhost:3000',
+    baseURL: app,
     screenshot: 'only-on-failure',
     trace: 'on-first-retry',
   },

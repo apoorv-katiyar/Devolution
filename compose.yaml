@@ -4,15 +4,38 @@ services:
       context: ./docker
       dockerfile: dev.Dockerfile
     init: true
+    depends_on:
+      database:
+        condition: service_healthy
     ports:
-      # Published on this computer only: guest sign-in needs no password.
+      # Published on this computer only: this is a development setup.
       - '127.0.0.1:3000:3000'
       - '127.0.0.1:7007:7007'
     environment:
       APP_CONFIG_app_listen_host: 0.0.0.0
       APP_CONFIG_backend_listen_host: 0.0.0.0
+      APP_CONFIG_backend_database_client: pg
+      APP_CONFIG_backend_database_connection_host: database
+      APP_CONFIG_backend_database_connection_user: postgres
       BROWSER: none
+      # Turns off hot reloading, which does not work here because file changes do
+      # not reach the container. Left on, a restart breaks open browser tabs.
+      CI: 'true'
       YARN_INSTALL_STATE_PATH: /app/node_modules/.yarn-state.gz
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --eval
+        - |
+          const urls = ['http://localhost:3000', 'http://localhost:7007/.backstage/health/v1/readiness'];
+          Promise.all(urls.map(url => fetch(url))).then(
+            all => process.exit(all.every(response => response.ok) ? 0 : 1),
+            () => process.exit(1),
+          );
+      # The first start installs all packages, which takes several minutes.
+      start_period: 15m
+      start_interval: 5s
     volumes:
       - .:/app
       # Linux builds of the packages, kept apart from the Windows ones.
@@ -20,7 +43,21 @@ services:
       - app_node_modules:/app/packages/app/node_modules
       - backend_node_modules:/app/packages/backend/node_modules
 
+  database:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      # Needs no password, because only the backstage container can reach it.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      # Over TCP, which PostgreSQL opens only once its first-time setup is done.
+      test: [CMD, pg_isready, --host=localhost, --username=postgres]
+      start_period: 30s
+      start_interval: 1s
+    volumes:
+      - database:/var/lib/postgresql
+
 volumes:
+  database:
   node_modules:
   app_node_modules:
   backend_node_modules:

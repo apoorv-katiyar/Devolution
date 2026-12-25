@@ -59,8 +59,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the development image
-        run: docker compose build
+      - name: Start the development setup
+        run: docker compose up --build --detach --wait --wait-timeout 1200
 
-      - name: Start despite a stale database lock
-        run: bash docker/test-stale-lock.sh
+      - name: Restart it, keeping the data
+        run: docker compose restart && docker compose up --detach --wait --wait-timeout 300
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs

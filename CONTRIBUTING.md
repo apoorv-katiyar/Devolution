@@ -23,7 +23,8 @@ installs the Git hooks. See the [README](README.md) for how to run the portal.
 | `yarn test`           | Unit tests                | CI                 |
 | `yarn test:e2e`       | Sign-in, catalog, plugins | CI                 |
 
-For `yarn test:e2e`, run `yarn playwright install chromium` once.
+For `yarn test:e2e`, run `yarn playwright install chromium` once. These tests start
+their own copy of the portal on other ports, so yours can keep running.
 
 ## Dependencies
 

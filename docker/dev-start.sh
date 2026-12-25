@@ -2,10 +2,6 @@
 # Start-up script for the development container.
 set -euo pipefail
 
-# The temporary database leaves lock files in /tmp, which survives
-# "docker compose restart". Nothing else is running yet, so they are stale.
-rm -f /tmp/.s.PGSQL.*
-
 # Install only when the dependency files have changed since the last start.
 dependency_sum() {
   {

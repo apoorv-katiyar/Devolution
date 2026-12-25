@@ -1,42 +1,36 @@
-# [Backstage](https://backstage.io)
+# Devolution
 
-This is your newly scaffolded Backstage App, Good Luck!
+A developer portal built on [Backstage](https://backstage.io).
 
-To start the app, run:
+## Run it
 
-```sh
-yarn install
-yarn start
-```
-
-## Running on this computer
-
-Needs Node.js 26.15.1 and Corepack (`npm install -g corepack`, then
-`corepack enable`). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on
-the code and [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next.
-
-Use **one** of these at a time, since both use ports 3000 and 7007. Open
-http://localhost:3000 and choose **Enter** to sign in as a guest.
-
-### Directly on Windows (reloads as you edit)
-
-```sh
-yarn install   # first time, and after dependencies change
-yarn start     # Ctrl+C to stop
-```
+Set up [GitHub sign-in](#sign-in-with-github) first. Then use **one** of these at a
+time, since both use ports 3000 and 7007, and open http://localhost:3000.
 
 ### In Docker
 
 ```sh
-docker compose up --build    # first start takes a few minutes
-docker compose restart       # after editing: files do not reload on their own
-                             # (reinstalls only if dependency files changed)
-docker compose down          # stop
+docker compose up --build            # the first start takes a few minutes
+docker compose restart backstage     # after editing: files do not reload on their own
+docker compose down                  # stop
 ```
 
-Both modes use a temporary database, so anything registered in the portal is
-lost on restart. Backstage's documented platforms are Linux, macOS and WSL;
-running directly on Windows worked when set up but is not one of them.
+Data is kept in PostgreSQL, in the `database` volume. To start over, run
+`docker compose down` and then `docker volume rm devolution_database`.
+
+### Directly on Windows
+
+Needs Node.js 26.15.1 and Corepack (`npm install -g corepack`, then
+`corepack enable`).
+
+```sh
+yarn install   # first time, and after dependencies change
+yarn start     # reloads as you edit; Ctrl+C to stop
+```
+
+The database is temporary here. A restart loses everything registered in the portal,
+and open browser tabs have to be reloaded. Backstage's documented platforms are Linux,
+macOS and WSL; running directly on Windows worked when set up but is not one of them.
 
 ## Sign in with GitHub
 
@@ -51,5 +45,20 @@ running directly on Windows worked when set up but is not one of them.
    secret.
 4. Restart Backstage.
 
-Only GitHub users listed in [catalog/users.yaml](catalog/users.yaml) can sign in.
-To add someone, add a `User` whose name is their GitHub username.
+Only the people listed in [catalog/org.yaml](catalog/org.yaml) can sign in. To add
+someone, add a `User` whose name is their GitHub username.
+
+## Where things are
+
+| Path                                                     | Contents                                                          |
+| -------------------------------------------------------- | ----------------------------------------------------------------- |
+| `packages/app`                                           | Frontend: sign-in page, home page and sidebar                     |
+| `packages/backend`                                       | Backend: the list of installed plugins, and the production image  |
+| `plugins`                                                | Our own plugins, created with `yarn new`                          |
+| `catalog`                                                | Teams and people                                                  |
+| `templates`                                              | Software templates, shown under **Create**                        |
+| `app-config.yaml`                                        | Settings; `app-config.production.yaml` changes them in production |
+| `compose.yaml`, `docker`                                 | The Docker development setup                                      |
+| [docs/ROADMAP.md](docs/ROADMAP.md), [docs/adr](docs/adr) | What comes next, and why things are the way they are              |
+
+To work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -11,15 +11,12 @@ const signInPage = SignInPageBlueprint.make({
       (
         <SignInPage
           {...props}
-          providers={[
-            'guest', // only works in local development
-            {
-              id: 'github-auth-provider',
-              title: 'GitHub',
-              message: 'Sign in using GitHub',
-              apiRef: githubAuthApiRef,
-            },
-          ]}
+          provider={{
+            id: 'github-auth-provider',
+            title: 'GitHub',
+            message: 'Sign in using GitHub',
+            apiRef: githubAuthApiRef,
+          }}
         />
       ),
   },
