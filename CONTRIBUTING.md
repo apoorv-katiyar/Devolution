@@ -7,7 +7,7 @@ installs the Git hooks. See the [README](README.md) for how to run the portal.
 
 ## Workflow
 
-1. Branch from `main`, for example `feat/catalog-teams` or `fix/startup`.
+1. Branch from `master`, for example `feat/catalog-teams` or `fix/startup`.
 2. Commit using [Conventional Commits](https://www.conventionalcommits.org/):
    `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:`.
 3. Open a pull request. All CI jobs must pass before merging.
