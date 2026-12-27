@@ -4,9 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Every Monday, because vulnerabilities become known in versions that did not change.
+  schedule:
+    - cron: '23 4 * * 1'
 
+# The event is part of the name, so that the weekly run never cancels one that deploys.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:

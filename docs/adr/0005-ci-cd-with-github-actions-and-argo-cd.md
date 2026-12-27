@@ -38,7 +38,10 @@ and the portal should not become a place where one stolen key opens everything.
 - A person needs write access to a repository to start a pipeline again in the portal.
 - A mistake in `service.yml` on `master` affects every service. Pinning it to a version per
   repository would avoid that, at the price of updating each of them.
-- Images are found to be vulnerable only when they are built. Scanning published images
-  every week is part of Phase 2 of the [roadmap](../ROADMAP.md).
+- All pipelines run again every week without publishing, because vulnerabilities become
+  known in versions that did not change. Base images and packages are pinned, so this finds
+  the same as a scan of the published images.
+- Vulnerable packages of the portal do not stop its pipeline, because some have to wait for
+  Backstage. GitHub lists them until Phase 2 of the [roadmap](../ROADMAP.md) is done.
 - Services get their updates from Dependabot, because Renovate would first need an app
   installed in the GitHub account.

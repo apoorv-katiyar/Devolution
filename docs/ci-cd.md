@@ -26,7 +26,7 @@ deployments.
 
 ## Start the cluster
 
-It is optional and needs about 1 GB of memory.
+It is optional and needs about 1.5 GB of memory.
 
 ```sh
 docker compose --profile cluster up --detach   # ready after about two minutes
@@ -77,6 +77,22 @@ days. Still revert the pull request afterwards, or the next merge brings the cha
 
 Delete its file from `cluster/services`. Argo CD then removes the service from the cluster.
 The repository and the catalog entry stay until you delete those too.
+
+## Security scans
+
+[Trivy](https://trivy.dev) scans every change, and everything again each Monday, because
+vulnerabilities become known in versions that did not change. It reports what is of high or
+critical severity.
+
+| What it scans                                             | What happens when it finds something                                                                 |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Every image, and the packages of a service                | The pipeline fails and nothing is published                                                          |
+| Secrets and unsafe settings in the source                 | The same                                                                                             |
+| The packages of the portal, including those that build it | GitHub lists it under **Security**, **Code scanning**. Only a pull request that adds a finding fails |
+
+GitHub sends an e-mail when a Monday run fails. For a service, the update is usually waiting
+as a pull request from Dependabot. After 60 days without any activity in a repository, GitHub
+turns its Monday run off.
 
 ## When something is wrong
 

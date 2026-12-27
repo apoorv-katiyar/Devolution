@@ -4,12 +4,16 @@ on:
   pull_request:
   push:
     branches: [master]
+  # Every Monday, because vulnerabilities become known in versions that did not change.
+  schedule:
+    - cron: '23 4 * * 1'
 
 permissions:
   contents: read
 
+# The event is part of the name, so that the weekly run never cancels one that publishes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -60,9 +64,42 @@ jobs:
         env:
           BROWSER: none
 
+  # Scans what is in Git. The scan of the image cannot see everything: some packages are
+  # compiled into the web pages, and others only build the portal.
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Does not stop the pipeline, because some packages have to wait for Backstage. GitHub
+      # lists them under Security instead, and fails a pull request that adds one.
+      - name: Scan for vulnerable packages
+        run: >
+          docker run --rm --volume "$PWD:/src:ro" --workdir /src "$TRIVY"
+          filesystem --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
+          --no-progress --format sarif . > "$RUNNER_TEMP/trivy.sarif"
+
+      - uses: github/codeql-action/upload-sarif@v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy.sarif
+
+      - name: Scan for secrets and unsafe settings
+        run: >
+          docker run --rm --volume "$PWD:/src:ro" --workdir /src "$TRIVY"
+          filesystem --scanners secret,misconfig --helm-set image=example
+          --severity HIGH,CRITICAL --exit-code 1 .
+
   # Builds and scans the production image. After a merge it is also published and signed.
   image:
-    needs: verify
+    needs: [verify, scan]
     uses: ./.github/workflows/image.yml
     permissions:
       contents: read
@@ -97,12 +134,6 @@ jobs:
 
       - name: Check the chart
         run: helm lint --strict cluster/chart --set image=example
-
-      - name: Scan for unsafe settings
-        run: >
-          docker run --rm --volume "$PWD/cluster:/src:ro" --workdir /src
-          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-          config --helm-set image=example --severity HIGH,CRITICAL --exit-code 1 .
 
   container:
     runs-on: ubuntu-24.04

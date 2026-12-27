@@ -26,9 +26,10 @@ installs the Git hooks. See the [README](README.md) for how to run the portal.
 For `yarn test:e2e`, run `yarn playwright install chromium` once. These tests start
 their own copy of the portal on other ports, so yours can keep running.
 
-CI also starts the Docker setup with its cluster, scans the production image, and runs the
-pipeline of the services on the template. `.github/workflows/service.yml` and
-`cluster/chart` are used by every service, so a change there affects all of them.
+CI also starts the Docker setup with its cluster, [scans](docs/ci-cd.md#security-scans) the
+source and the production image, and runs the pipeline of the services on the template.
+`.github/workflows/service.yml` and `cluster/chart` are used by every service, so a change
+there affects all of them.
 
 ## Dependencies
 

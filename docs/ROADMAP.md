@@ -1,7 +1,8 @@
 # Developer portal roadmap (Backstage)
 
-Status: **approved** on 23 December 2026. Phase 1 is in progress. The
-[CI/CD flow](#cicd-flow) was approved on 25 December 2026.
+Status: **approved** on 23 December 2026. Phase 1 is finished except for the protection of
+`master`. The [CI/CD flow](#cicd-flow), approved on 25 December 2026, is built and waits for
+its first real service.
 
 ## Goal
 
@@ -73,10 +74,11 @@ needs only a pull request.
 ### Phase 2: Supply-chain security
 
 - Fix or formally accept each current advisory. `react-router` may depend on an
-  upstream Backstage release.
+  upstream Backstage release. Then let the scan of the portal's packages fail the
+  pipeline, like the other scans.
 - Renovate for dependency updates.
-- Gitleaks (secrets), Semgrep CE (code), Hadolint (Dockerfiles). Trivy already scans
-  images and services in the pipelines; add a weekly scan of published images.
+- Gitleaks (secrets in earlier commits), Semgrep CE (code), Hadolint (Dockerfiles). Trivy
+  already scans the source and all images, on every change and every week.
 - Software bill of materials with Syft.
 - Allow install scripts only for packages that need them.
 
