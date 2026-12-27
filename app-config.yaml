@@ -14,6 +14,28 @@ app:
     # Calls a third-party website from the browser and crashes the page when it is down.
     - home-page-widget:home/random-joke: false
 
+    # One CI/CD tab on every service, with its pipelines, pull requests and deployments.
+    - page:catalog/entity:
+        config:
+          groups:
+            - overview:
+                title: Overview
+            - documentation:
+                title: Documentation
+            - development:
+                title: Development
+            - deployment:
+                title: CI/CD
+                contentOrder: natural # as listed below
+    - entity-content:github-actions:
+        config:
+          title: Pipelines
+          group: deployment
+    - entity-content:catalog/pull-requests
+    - entity-content:catalog/deployments
+    # Reading from GitHub asks for permission first, so keep it off the overview pages.
+    - entity-card:github-actions/recent-workflow-runs: false
+
     # Show the TechDocs tab only on entities that have documentation.
     - entity-content:techdocs:
         config:
@@ -114,6 +136,20 @@ integrations:
   github:
     - host: github.com
       token: ${GITHUB_TOKEN}
+
+scaffolder:
+  # Templates act on GitHub as the person who runs them, never as the portal.
+  requireScmUserCredentials: true
+
+# The local cluster, see docs/ci-cd.md. Only the portal in Docker can reach it.
+argocd:
+  appLocatorMethods:
+    - type: config
+      instances:
+        - name: local
+          url: http://cluster:30080
+          # The plugin wants a token. Argo CD ignores it, because everyone may read.
+          token: anonymous
 
 techdocs:
   builder: local

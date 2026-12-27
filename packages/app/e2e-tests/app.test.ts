@@ -22,7 +22,7 @@ const backend = 'http://localhost:7107';
 // A real GitHub sign-in cannot be automated, so the tests answer the app's
 // request for a GitHub session with a guest session. The guest provider is
 // enabled for test runs only, see playwright.config.ts.
-async function signIn(page: Page) {
+async function signIn(page: Page, scope = 'read:user') {
   const guest = await page.request.post(`${backend}/api/auth/guest/refresh`);
   const session = await guest.json();
 
@@ -36,7 +36,7 @@ async function signIn(page: Page) {
         ...session,
         providerInfo: {
           accessToken: 'e2e',
-          scope: 'read:user',
+          scope,
           expiresInSeconds: 3600,
         },
       },
@@ -117,12 +117,166 @@ test('Catalog lists the portal itself', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('Template asks for an owner', async ({ page }) => {
+test('Template asks for GitHub access only when it needs it', async ({
+  page,
+}) => {
   await signIn(page);
   await page.goto('/create/templates/default/nodejs-service');
 
-  await expect(page.getByLabel('Name')).toBeVisible();
-  await expect(page.getByLabel('Owner')).toBeVisible();
+  await page.getByLabel('Name').fill('Not_Allowed');
+  await page.getByLabel('Owner').click();
+  await page.getByRole('option', { name: 'platform' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(
+    page.getByText('String does not match pattern.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Login Required')).toHaveCount(0);
+
+  await page.getByLabel('Name').fill('allowed');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Login Required')).toBeVisible();
+});
+
+test('Templates never act on GitHub as the portal', async ({ request }) => {
+  const session = await request.post(`${backend}/api/auth/guest/refresh`);
+  const { backstageIdentity } = await session.json();
+  const headers = { Authorization: `Bearer ${backstageIdentity.token}` };
+
+  const task = await request.post(`${backend}/api/scaffolder/v2/tasks`, {
+    headers,
+    data: {
+      templateRef: 'template:default/nodejs-service',
+      values: {
+        name: 'e2e',
+        owner: 'group:default/platform',
+        account: 'apoorv-katiyar',
+      },
+    },
+  });
+  const { id } = await task.json();
+
+  await expect(async () => {
+    const events = await request.get(
+      `${backend}/api/scaffolder/v2/tasks/${id}/events`,
+      { headers },
+    );
+    expect(await events.text()).toContain('No user credentials provided');
+  }).toPass();
+});
+
+test('CI/CD tab shows pipelines and pull requests', async ({ page }) => {
+  await signIn(page, 'repo read:org read:user');
+  await page.route('https://api.github.com/**', route =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: route.request().url().endsWith('/graphql')
+        ? {
+            data: {
+              repository: {
+                pullRequests: {
+                  nodes: [
+                    {
+                      id: '1',
+                      number: 1,
+                      title: 'A pull request',
+                      url: 'https://github.com/',
+                      createdAt: '2026-01-01T00:00:00Z',
+                      author: { login: 'someone' },
+                      commits: {
+                        nodes: [
+                          {
+                            commit: {
+                              statusCheckRollup: { state: 'FAILURE' },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          }
+        : {
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 1,
+                name: 'CI',
+                status: 'completed',
+                conclusion: 'success',
+                created_at: '2026-01-01T00:00:00Z',
+                head_branch: 'master',
+                head_commit: { id: '1', message: 'A change', author: {} },
+                head_repository: {},
+                repository: {},
+              },
+            ],
+          },
+    }),
+  );
+  await page.goto('/catalog/default/component/devolution');
+
+  await page.getByText('CI/CD').click();
+  await page.getByText('Pipelines').click();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'A change' }),
+  ).toContainText('Completed');
+
+  await page.getByText('CI/CD').click();
+  await page.getByText('Pull requests').click();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'A pull request' }),
+  ).toContainText('Failed');
+});
+
+test('CI/CD tab shows what runs on the cluster', async ({ page }) => {
+  await signIn(page);
+  // Nothing is deployed during the tests, so pretend that the portal is.
+  await page.route(
+    `${backend}/api/catalog/entities/by-name/component/default/devolution`,
+    async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.metadata.annotations['argocd/app-name'] = 'devolution';
+      await route.fulfill({ response, json });
+    },
+  );
+  await page.goto('/catalog/default/component/devolution/deployments');
+  await expect(page.getByText('Argo CD does not answer (500)')).toBeVisible();
+
+  await page.route(
+    `${backend}/api/backstage-community-argocd/**`,
+    async route =>
+      route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': app },
+        json: route.request().url().includes('/revisions/')
+          ? { message: 'Deploy 1234567890' }
+          : [
+              {
+                applications: [
+                  {
+                    metadata: { instance: { name: 'local' } },
+                    status: {
+                      health: { status: 'Healthy' },
+                      history: [
+                        {
+                          id: 0,
+                          deployedAt: '2026-01-01T00:00:00Z',
+                          revisions: ['settings', 'service'],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+      }),
+  );
+  await page.reload();
+  await expect(
+    page.getByRole('row').filter({ hasText: '1234567' }),
+  ).toContainText('Healthy');
 });
 
 test('Home page works without outside services', async ({ page }) => {

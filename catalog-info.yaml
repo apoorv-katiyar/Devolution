@@ -5,6 +5,7 @@ metadata:
   title: Devolution
   description: Developer portal built on Backstage
   annotations:
+    github.com/project-slug: apoorv-katiyar/Devolution
     backstage.io/source-location: url:https://github.com/apoorv-katiyar/Devolution/
 spec:
   type: website

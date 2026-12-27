@@ -29,6 +29,9 @@ backend.add(
 backend.add(import('@backstage/plugin-scaffolder-backend'));
 backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
 
+// Deployments
+backend.add(import('@backstage-community/plugin-argocd-backend'));
+
 // Documentation
 backend.add(import('@backstage/plugin-techdocs-backend'));
 

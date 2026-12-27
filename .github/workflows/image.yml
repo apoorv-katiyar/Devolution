@@ -1,0 +1,92 @@
+# Builds an image and scans it. On the main branch it also publishes and signs the image.
+# Used by ci.yml for the portal and by service.yml for the services.
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: Folder to build
+        type: string
+        default: .
+      dockerfile:
+        description: Dockerfile, inside that folder
+        type: string
+        default: Dockerfile
+      artifact:
+        description: Output of an earlier job that the Dockerfile needs
+        type: string
+      artifact-path:
+        description: Where that output belongs
+        type: string
+      publish:
+        type: boolean
+        default: false
+    outputs:
+      image:
+        description: Full name of the published image, including its digest
+        value: ${{ jobs.image.outputs.image }}
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      image: ${{ steps.push.outputs.name }}@${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        if: inputs.artifact
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ inputs.artifact-path }}
+
+      - name: Build
+        working-directory: ${{ inputs.directory }}
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: docker build --file "$DOCKERFILE" --tag app . && docker save --output "$RUNNER_TEMP/app.tar" app
+
+      # A container pinned by its digest, not the Trivy action: in March 2026 attackers
+      # replaced nearly all version tags of that action.
+      - name: Scan for known vulnerabilities and secrets
+        working-directory: ${{ inputs.directory }}
+        run: >
+          docker run --rm --volume "$RUNNER_TEMP/app.tar:/app.tar:ro" --volume "$PWD:/src:ro" --workdir /src
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --input /app.tar --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+
+      - name: Publish
+        id: push
+        if: inputs.publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag app "$name:$GITHUB_SHA"
+          docker push "$name:$GITHUB_SHA"
+          digest=$(docker buildx imagetools inspect "$name:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      # Proves which commit and which workflow the image comes from. To check it:
+      # gh attestation verify oci://<image> --owner <owner>
+      - name: Sign
+        if: inputs.publish
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

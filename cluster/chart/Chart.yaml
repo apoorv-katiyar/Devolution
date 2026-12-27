@@ -1,0 +1,4 @@
+apiVersion: v2
+name: service
+description: How every service runs on the cluster
+version: 1.0.0

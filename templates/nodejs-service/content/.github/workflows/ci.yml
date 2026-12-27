@@ -1,0 +1,23 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Tests, scans and builds every change. After a merge it also publishes, signs and
+  # deploys. The steps are kept in the Devolution repository.
+  pipeline:
+    uses: apoorv-katiyar/Devolution/.github/workflows/service.yml@master
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      publish: ${{ github.event_name == 'push' }}

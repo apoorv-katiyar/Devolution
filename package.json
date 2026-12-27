@@ -53,6 +53,7 @@
     "typescript": "~5.9.0"
   },
   "resolutions": {
+    "@backstage-community/plugin-argocd-backend/@backstage/backend-defaults": "^0.20.0",
     "@yarnpkg/core": "4.9.1",
     "@types/react": "^18",
     "@types/react-dom": "^18"

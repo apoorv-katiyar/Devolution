@@ -1,6 +1,7 @@
 # Developer portal roadmap (Backstage)
 
-Status: **approved** on 23 December 2026. Phase 1 is in progress.
+Status: **approved** on 23 December 2026. Phase 1 is in progress. The
+[CI/CD flow](#cicd-flow) was approved on 25 December 2026.
 
 ## Goal
 
@@ -23,12 +24,12 @@ Backstage runs on Windows and in Docker with guest sign-in and demo data.
 
 ### Known security gaps
 
-| Gap                                                                              | Why it matters                                                    | Fixed in |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
-| `tar`, `websocket-driver` (critical and high), `react-router`, `domutils` (high) | Known vulnerabilities, mostly denial of service and build tooling | Phase 2  |
-| Permission policy is "allow all"                                                 | Every signed-in user can do everything                            | Phase 3  |
-| Production has no working sign-in                                                | It needs its own GitHub OAuth App and a public address            | Phase 3  |
-| Every package may run install scripts (`enableScripts: true`)                    | A compromised package can run code at install time                | Phase 2  |
+| Gap                                                                              | Why it matters                                                                                                                                | Fixed in |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `tar`, `websocket-driver` (critical and high), `react-router`, `domutils` (high) | Known vulnerabilities, mostly denial of service. Only `react-router` is part of the running portal (its web pages), the rest is build tooling | Phase 2  |
+| Permission policy is "allow all"                                                 | Every signed-in user can do everything                                                                                                        | Phase 3  |
+| Production has no working sign-in                                                | It needs its own GitHub OAuth App and a public address                                                                                        | Phase 3  |
+| Every package may run install scripts (`enableScripts: true`)                    | A compromised package can run code at install time                                                                                            | Phase 2  |
 
 ## Approach
 
@@ -50,6 +51,14 @@ Backstage runs on Windows and in Docker with guest sign-in and demo data.
 
 ## Phases
 
+### CI/CD flow
+
+Takes a service from a template to a running deployment, and brings forward parts of
+phases 2, 4, 5 and 7. [ci-cd.md](ci-cd.md) describes it.
+
+**Done when:** a new service is deployed from the portal, and every later change to it
+needs only a pull request.
+
 ### Phase 1: Standards and CI
 
 - Push to a remote repository with a protected main branch and `CODEOWNERS`.
@@ -66,8 +75,8 @@ Backstage runs on Windows and in Docker with guest sign-in and demo data.
 - Fix or formally accept each current advisory. `react-router` may depend on an
   upstream Backstage release.
 - Renovate for dependency updates.
-- Gitleaks (secrets), Semgrep CE (code), Trivy (dependencies and images),
-  Hadolint (Dockerfiles).
+- Gitleaks (secrets), Semgrep CE (code), Hadolint (Dockerfiles). Trivy already scans
+  images and services in the pipelines; add a weekly scan of published images.
 - Software bill of materials with Syft.
 - Allow install scripts only for packages that need them.
 
@@ -91,15 +100,16 @@ and cannot do.
 - External PostgreSQL with backups, a tested restore, encrypted connections and a
   restricted database user.
 - TLS through a reverse proxy (Traefik).
-- Image signing with Cosign. OWASP ZAP baseline scan.
+- OWASP ZAP baseline scan. Images are signed already, by GitHub instead of Cosign.
 
 **Done when:** a production-like stack starts from one command, passes the
 scans, and survives a restart without losing data.
 
 ### Phase 5: Deployment and infrastructure as code
 
-- Local Kubernetes (k3d) first, then the chosen target.
-- The official Backstage Helm chart, deployed by Argo CD.
+- The local cluster with Argo CD exists already. Add the chosen target.
+- The portal itself, with the official Backstage Helm chart.
+- Run only images that our pipelines signed.
 - Infrastructure with OpenTofu. Secrets with OpenBao or the platform's store.
 
 **Done when:** an environment can be rebuilt from Git, and a rollback has been
@@ -116,7 +126,8 @@ runbook.
 ### Phase 7: Portal content
 
 - Register real services, owners and APIs in the catalog.
-- Software templates that include the CI and security standards above.
+- More software templates. The first one, a Node.js service, includes the CI and security
+  standards above.
 - TechDocs. Add further open-source plugins only when there is a user for them.
 
 **Done when:** a new service can be created from a template and appears in the
@@ -129,7 +140,7 @@ catalog with docs and passing CI.
 | Code hosting and CI     | GitHub and GitHub Actions. The service is not open source; Forgejo or GitLab CE are the self-hosted alternatives | Phase 1   |
 | Who will use the portal | You now, a small team later                                                                                      | Phase 3   |
 | Identity provider       | GitHub OAuth                                                                                                     | Phase 3   |
-| Deployment target       | Local k3d, cloud decided later                                                                                   | Phase 5   |
+| Deployment target       | Local k3s, cloud decided later                                                                                   | Phase 5   |
 
 Docker Desktop is also not open source and has paid terms for larger
 organisations. Podman is the alternative if that matters.

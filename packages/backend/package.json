@@ -16,6 +16,7 @@
     "build-image": "docker build ../.. -f Dockerfile --tag devolution"
   },
   "dependencies": {
+    "@backstage-community/plugin-argocd-backend": "^1.9.0",
     "@backstage/backend-defaults": "^0.20.0",
     "@backstage/plugin-app-backend": "^0.5.21",
     "@backstage/plugin-auth-backend": "^0.32.0",

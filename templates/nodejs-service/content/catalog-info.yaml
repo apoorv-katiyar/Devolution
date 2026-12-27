@@ -2,6 +2,14 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: ${{ values.name | dump }}
+  annotations:
+    github.com/project-slug: ${{ values.repository | dump }}
+    argocd/app-name: ${{ values.name | dump }}
+  links:
+    - url: http://${{ values.name }}.localhost:8080
+      title: Open the service
+    - url: http://argocd.localhost:8080/applications/argocd/${{ values.name }}
+      title: Open in Argo CD
 spec:
   type: service
   lifecycle: experimental

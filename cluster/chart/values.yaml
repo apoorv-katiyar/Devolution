@@ -1,0 +1,17 @@
+# Defaults. A service changes them in its own deploy/values.yaml.
+
+# Number of copies
+replicas: 1
+
+# Environment variables, for example LOG_LEVEL: debug
+env: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# Set by the pipeline
+image: ''

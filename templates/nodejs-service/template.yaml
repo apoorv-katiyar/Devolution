@@ -3,7 +3,7 @@ kind: Template
 metadata:
   name: nodejs-service
   title: Node.js service
-  description: Creates a GitHub repository with a small Node.js service and adds it to the catalog
+  description: Creates a public GitHub repository with a small Node.js service that is tested, scanned, published and deployed automatically
 spec:
   owner: platform
   type: service
@@ -15,8 +15,9 @@ spec:
         name:
           title: Name
           type: string
-          description: Unique name of the component
-          ui:field: EntityNamePicker
+          description: Also names the repository and the address. Lowercase letters, digits and dashes.
+          pattern: ^[a-z][a-z0-9-]*[a-z0-9]$
+          maxLength: 40
           ui:autofocus: true
         owner:
           title: Owner
@@ -26,15 +27,26 @@ spec:
           ui:options:
             catalogFilter:
               kind: Group
-    - title: Choose a location
-      required: [repoUrl]
+    - title: Where to keep the code
+      description: >-
+        In a new public repository, so anyone can read the code. It is created in your name,
+        so GitHub asks for your permission the first time.
+      required: [account]
       properties:
-        repoUrl:
-          title: Repository location
+        account:
+          title: GitHub account
           type: string
-          ui:field: RepoUrlPicker
+          description: The cluster only runs services from this account
+          default: apoorv-katiyar
+          ui:disabled: true
+          ui:field: RepoOwnerPicker
           ui:options:
-            allowedHosts: [github.com]
+            host: github.com
+            # Everything on GitHub is done with the access of the person who fills in this form.
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github: [workflow]
 
   steps:
     - id: fetch
@@ -42,17 +54,28 @@ spec:
       action: fetch:template
       input:
         url: ./content
+        # These contain ${{ }} expressions of GitHub itself.
+        copyWithoutTemplating: [.github/workflows/*]
         values:
           name: ${{ parameters.name }}
           owner: ${{ parameters.owner }}
+          repository: ${{ parameters.account }}/${{ parameters.name }}
 
     - id: publish
       name: Create the repository
       action: publish:github
       input:
-        description: ${{ parameters.name }}
-        repoUrl: ${{ parameters.repoUrl }}
+        repoUrl: github.com?owner=${{ parameters.account }}&repo=${{ parameters.name }}
+        description: Node.js service created in Devolution
+        repoVisibility: public
         defaultBranch: main
+        # Changes need a pull request that passed the pipeline, but nobody else's approval.
+        requiredStatusCheckContexts:
+          - pipeline / test
+          - pipeline / image / image
+        requiredApprovingReviewCount: 0
+        deleteBranchOnMerge: true
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
 
     - id: register
       name: Add to the catalog
@@ -61,10 +84,35 @@ spec:
         repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
         catalogInfoPath: /catalog-info.yaml
 
+    - id: prepare-deployment
+      name: Prepare the deployment
+      action: fetch:template
+      input:
+        url: ./deployment
+        targetPath: deployment
+        values:
+          name: ${{ parameters.name }}
+          repository: ${{ parameters.account }}/${{ parameters.name }}
+
+    - id: deployment
+      name: Propose the deployment
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=apoorv-katiyar&repo=Devolution
+        targetBranchName: master
+        branchName: deploy-${{ parameters.name }}
+        title: 'feat: deploy ${{ parameters.name }}'
+        description: Merging this deploys https://github.com/${{ parameters.account }}/${{ parameters.name }} to the cluster.
+        sourcePath: deployment
+        targetPath: cluster/services
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
   output:
     links:
-      - title: Repository
-        url: ${{ steps.publish.output.remoteUrl }}
       - title: Open in catalog
         icon: catalog
         entityRef: ${{ steps.register.output.entityRef }}
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Approve the deployment
+        url: ${{ steps.deployment.output.remoteUrl }}

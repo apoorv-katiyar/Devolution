@@ -1,0 +1,2 @@
+name: '${{ values.name }}'
+repository: https://github.com/${{ values.repository }}

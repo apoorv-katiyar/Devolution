@@ -46,14 +46,69 @@ jobs:
       - run: yarn prettier:check
       - run: yarn test
       - run: yarn build:all
+
+      - name: Keep the build for the image
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend
+          path: packages/backend/dist
+          if-no-files-found: error
+          retention-days: 1
+
       - run: yarn playwright install --with-deps chromium
       - run: yarn test:e2e
         env:
           BROWSER: none
 
+  # Builds and scans the production image. After a merge it is also published and signed.
+  image:
+    needs: verify
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      dockerfile: packages/backend/Dockerfile
+      artifact: backend
+      artifact-path: packages/backend/dist
+      publish: ${{ github.event_name == 'push' }}
+
+  # Every service runs the pipeline in service.yml, so try it on the template first.
+  # Nothing is published here, but it only starts with all the permissions it asks for.
+  template:
+    uses: ./.github/workflows/service.yml
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      directory: templates/nodejs-service/content
+
+  cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the chart
+        run: helm lint --strict cluster/chart --set image=example
+
+      - name: Scan for unsafe settings
+        run: >
+          docker run --rm --volume "$PWD/cluster:/src:ro" --workdir /src
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          config --helm-set image=example --severity HIGH,CRITICAL --exit-code 1 .
+
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      COMPOSE_PROFILES: cluster # includes the optional cluster
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -61,6 +116,11 @@ jobs:
 
       - name: Start the development setup
         run: docker compose up --build --detach --wait --wait-timeout 1200
+
+      - name: Check that Argo CD accepts the list of services
+        run: >
+          docker compose exec -T cluster kubectl wait --namespace argocd --timeout 120s
+          --for condition=ResourcesUpToDate applicationset/services
 
       - name: Restart it, keeping the data
         run: docker compose restart && docker compose up --detach --wait --wait-timeout 300

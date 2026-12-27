@@ -1,0 +1,64 @@
+# Deploys every service listed in cluster/services.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: https://github.com/apoorv-katiyar/Devolution
+        revision: master
+        requeueAfterSeconds: 60
+        files:
+          - path: cluster/services/*.yaml
+  template:
+    metadata:
+      name: '{{ .name }}'
+    spec:
+      project: services
+      sources:
+        # How a service runs is decided here, once for all of them.
+        - repoURL: https://github.com/apoorv-katiyar/Devolution
+          targetRevision: master
+          path: cluster/chart
+          helm:
+            releaseName: '{{ .name }}'
+            valueFiles: [$service/values.yaml]
+        # The service itself only provides its settings and the image to run.
+        - repoURL: '{{ .repository }}'
+          targetRevision: deploy
+          ref: service
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .name }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions: [CreateNamespace=true]
+---
+# What services may do: come from our own repositories, and stay out of the namespaces
+# that run the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: services
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/apoorv-katiyar/*
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+    - server: https://kubernetes.default.svc
+      namespace: '!argocd'
+    - server: https://kubernetes.default.svc
+      namespace: '!default'
+    - server: https://kubernetes.default.svc
+      namespace: '!kube-*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

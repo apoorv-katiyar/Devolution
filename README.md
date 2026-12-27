@@ -32,6 +32,13 @@ The database is temporary here. A restart loses everything registered in the por
 and open browser tabs have to be reloaded. Backstage's documented platforms are Linux,
 macOS and WSL; running directly on Windows worked when set up but is not one of them.
 
+## Create and deploy services
+
+**Create** in the portal makes a GitHub repository with a pipeline that tests, scans, signs
+and deploys the service. Services run on an optional local cluster, and show their
+pipelines, pull requests and deployments under **CI/CD**. See
+[docs/ci-cd.md](docs/ci-cd.md).
+
 ## Sign in with GitHub
 
 1. Create an OAuth App at <https://github.com/settings/developers> (**OAuth Apps**,
@@ -57,6 +64,8 @@ someone, add a `User` whose name is their GitHub username.
 | `plugins`                                                | Our own plugins, created with `yarn new`                          |
 | `catalog`                                                | Teams and people                                                  |
 | `templates`                                              | Software templates, shown under **Create**                        |
+| `cluster`                                                | The local cluster: how and which services run on it               |
+| `.github/workflows`                                      | Pipelines of the portal and of every service                      |
 | `app-config.yaml`                                        | Settings; `app-config.production.yaml` changes them in production |
 | `compose.yaml`, `docker`                                 | The Docker development setup                                      |
 | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/adr](docs/adr) | What comes next, and why things are the way they are              |

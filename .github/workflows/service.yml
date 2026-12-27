@@ -1,0 +1,84 @@
+# The pipeline of every service created in the portal. Their repositories only refer to
+# it, so an improvement here reaches all of them.
+name: Service
+
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: Folder of the service
+        type: string
+        default: .
+      publish:
+        description: Publish the image and deploy it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: ${{ inputs.directory }}/package.json
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Scan the source for vulnerable packages, secrets and unsafe settings
+        run: >
+          docker run --rm --volume "$PWD:/src:ro" --workdir /src
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          filesystem --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress .
+
+  image:
+    needs: test
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      directory: ${{ inputs.directory }}
+      publish: ${{ inputs.publish }}
+
+  # Argo CD watches the "deploy" branch of the service. The branch holds only the settings
+  # and the exact image to run, so its history is the list of deployments.
+  deploy:
+    if: inputs.publish
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Record the new version
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          { cat deploy/values.yaml; echo "image: $IMAGE"; } > "$RUNNER_TEMP/values.yaml"
+          if git fetch --depth 1 origin deploy; then
+            git switch --create deploy FETCH_HEAD
+          else
+            git switch --orphan deploy
+          fi
+          mv "$RUNNER_TEMP/values.yaml" values.yaml
+          git add values.yaml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --message "Deploy $GITHUB_SHA"
+          git push origin deploy

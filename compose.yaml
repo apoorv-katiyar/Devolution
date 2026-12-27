@@ -56,7 +56,43 @@ services:
     volumes:
       - database:/var/lib/postgresql
 
+  # Optional: a small Kubernetes cluster with Argo CD, which runs the services created in
+  # the portal. See docs/ci-cd.md.
+  cluster:
+    profiles: [cluster]
+    image: rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
+    command: server --disable=metrics-server,local-storage
+    hostname: cluster
+    privileged: true # Kubernetes starts its own containers inside this one
+    mem_limit: 3g
+    tmpfs: [/run, /var/run]
+    ports:
+      - '127.0.0.1:8080:80'
+    healthcheck:
+      # Also asks Argo CD itself, because after a restart the cluster reports its old state.
+      test: >
+        wget -q -O /dev/null http://localhost:30080/healthz &&
+        kubectl wait --namespace argocd --for=condition=Available deployment --all --timeout=3s &&
+        kubectl wait --namespace argocd --for=jsonpath='{.status.availableReplicas}'=1 statefulset --all --timeout=3s
+      start_period: 10m
+      start_interval: 5s
+    volumes:
+      - cluster:/var/lib/rancher/k3s
+      # With the host name, this is how the cluster recognises its own machine.
+      - cluster_identity:/etc/rancher/node
+      # Named, because otherwise a new set is left behind each time the cluster is removed.
+      - cluster_cni:/var/lib/cni
+      - cluster_kubelet:/var/lib/kubelet
+      - cluster_log:/var/log
+      # The cluster installs whatever it finds in this folder.
+      - ./cluster/bootstrap:/var/lib/rancher/k3s/server/manifests/devolution:ro
+
 volumes:
+  cluster:
+  cluster_cni:
+  cluster_identity:
+  cluster_kubelet:
+  cluster_log:
   database:
   node_modules:
   app_node_modules:
